@@ -1,0 +1,967 @@
+<!-- ... existing code ... -->
+            <div class="flex items-center bg-kitty-50 border border-kitty-200 rounded-xl px-2.5 py-1.5">
+              <i data-lucide="calendar" class="w-4 h-4 text-kitty-500 mr-1.5"></i>
+              <select id="global-year" onchange="onPeriodChange()" class="bg-transparent text-xs sm:text-sm font-bold text-kitty-900 outline-none cursor-pointer">
+                <option value="2023">Năm 2023</option>
+                <option value="2024">Năm 2024</option>
+                <option value="2025">Năm 2025</option>
+                <option value="2026" selected>Năm 2026</option>
+                <option value="2027">Năm 2027</option>
+              </select>
+            </div>
+<!-- ... existing code ... -->
+            <button onclick="quickSyncSheet()" title="Đồng bộ Google Sheets" class="px-3 py-1.5 rounded-xl bg-kitty-500 hover:bg-kitty-600 text-white text-xs font-bold shadow-sm transition flex items-center gap-1.5 shrink-0">
+              <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+              <span class="hidden sm:inline">Đồng bộ Sheet</span>
+            </button>
+
+            <button id="header-clear-all-btn" onclick="clearAllData()" title="Xóa toàn bộ dữ liệu hệ thống (Admin)" class="hidden px-3 py-1.5 rounded-xl bg-rose-500 hover:bg-rose-600 text-white text-xs font-bold shadow-sm transition flex items-center gap-1.5 shrink-0">
+              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              <span class="hidden md:inline">Xóa hết DL</span>
+            </button>
+          </div>
+        </div>
+      </header>
+<!-- ... existing code ... -->
+      document.getElementById('sidebar-user-name').textContent = currentUser.name;
+      document.getElementById('sidebar-user-role').textContent = isAdmin() ? 'Quản trị viên (10/10)' : 'Tổng đài viên (7/10)';
+      document.getElementById('sidebar-user-avatar').textContent = currentUser.name.split(' ').slice(-2).map(w => w[0]).join('').toUpperCase();
+      document.getElementById('admin-nav-wrapper').classList.toggle('hidden', !isAdmin());
+      const headerClearBtn = document.getElementById('header-clear-all-btn');
+      if (headerClearBtn) headerClearBtn.classList.toggle('hidden', !isAdmin());
+
+      switchTab(currentTab === 'admin' && !isAdmin() ? 'dashboard' : currentTab);
+    }
+// ... existing code ...
+      const totalAmount = filteredFuel.reduce((s, f) => s + (Number(f.amount) || 0), 0);
+      const avgUnitPrice = periodTotalLiters > 0 ? Math.round(periodTotalAmount / periodTotalLiters) : 0;
+
+      const byPlate = {};
+      const basePlates = appState.fuel.length > 0
+        ? [...new Set(periodFuel.map(f => f.plate).filter(Boolean))]
+        : DEFAULT_TRUCKS;
+      basePlates.forEach(plate => {
+        byPlate[plate] = { plate, fuelType: '-', liters: 0, amount: 0, count: 0, method: '-' };
+      });
+      periodFuel.forEach(f => {
+        if (!byPlate[f.plate]) byPlate[f.plate] = { plate: f.plate, fuelType: f.fuelType, liters: 0, amount: 0, count: 0, method: f.method };
+        byPlate[f.plate].fuelType = f.fuelType || byPlate[f.plate].fuelType;
+        byPlate[f.plate].method = f.method || byPlate[f.plate].method;
+        byPlate[f.plate].liters += Number(f.liters) || 0;
+        byPlate[f.plate].amount += Number(f.amount) || 0;
+        byPlate[f.plate].count += 1;
+      });
+      const plateCards = Object.values(byPlate).sort((a, b) => b.amount - a.amount);
+      const activeTruckCount = plateCards.filter(p => p.count > 0).length;
+// ... existing code ...
+        <!-- Quick Per-Truck Cards (Chi phí & Tiêu hao từng đầu xe trực quan) -->
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+          ${plateCards.length === 0 ? `<div class="col-span-full kitty-card p-6 text-center text-xs text-slate-400">Chưa có dữ liệu tiêu hao nhiên liệu của đầu xe nào trong kỳ này.</div>` :
+            plateCards.map(p => {
+            const isSelected = fuelPlateFilter === p.plate;
+            const pct = periodTotalAmount > 0 ? Math.round((p.amount / periodTotalAmount) * 100) : 0;
+            return `
+              <button type="button" onclick="fuelPlateFilter=fuelPlateFilter==='${esc(p.plate)}'?'ALL':'${esc(p.plate)}';renderCurrentTab()"
+                class="kitty-card p-3.5 text-left transition ${isSelected ? 'ring-2 ring-kitty-500 bg-kitty-50/90' : 'hover:bg-kitty-50/40'} ${p.count === 0 ? 'opacity-60' : ''}">
+                <div class="flex items-center justify-between gap-1 mb-1">
+                  <span class="font-extrabold text-kitty-900 text-sm">${esc(p.plate)}</span>
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-kitty-100 text-kitty-700">${p.count} lượt</span>
+                </div>
+                <div class="text-base font-extrabold text-rose-600">${fmtMoney(p.amount)}</div>
+                <div class="flex items-center justify-between text-[11px] font-bold text-sky-700 mt-1">
+                  <span>Tiêu hao: ${fmtNum(p.liters, 3)} L</span>
+                  <span class="text-slate-400">${pct}%</span>
+                </div>
+                <div class="w-full h-1.5 rounded-full bg-kitty-100 mt-2 overflow-hidden">
+                  <div class="h-full bg-kitty-500 rounded-full" style="width:${pct}%"></div>
+                </div>
+              </button>
+            `;
+          }).join('')}
+        </div>
+
+        ${plateCards.length > 0 ? `
+        <div class="kitty-card p-4">
+          <h3 class="font-extrabold text-kitty-900 text-sm mb-3 flex items-center gap-2">
+            <i data-lucide="bar-chart-2" class="w-4 h-4 text-kitty-500"></i> Biểu Đồ Tiêu Hao (Lít) & Chi Phí (Triệu đ) Từng Đầu Xe (${periodLabel})
+          </h3>
+          <div class="h-56"><canvas id="chart-fuel-tab-trucks"></canvas></div>
+        </div>
+        ` : ''}
+
+        <!-- Detailed Per-Truck Fuel Consumption & Cost Table -->
+// ... existing code ...
+          ${detailBody}
+        </div>
+      `;
+
+      const ctxFuelTab = document.getElementById('chart-fuel-tab-trucks');
+      if (ctxFuelTab && plateCards.length > 0) {
+        activeCharts.push(new Chart(ctxFuelTab, {
+          type: 'bar',
+          data: {
+            labels: plateCards.map(p => p.plate),
+            datasets: [
+              { label: 'Chi phí (Triệu VNĐ)', data: plateCards.map(p => Math.round(p.amount / 10000) / 100), backgroundColor: '#fb7185', borderRadius: 6, yAxisID: 'y' },
+              { label: 'Tiêu hao (Lít)', data: plateCards.map(p => Math.round(p.liters * 100) / 100), backgroundColor: '#0ea5e9', borderRadius: 6, yAxisID: 'y1' }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { position: 'bottom' } },
+            scales: {
+              y: { type: 'linear', position: 'left', title: { display: true, text: 'Triệu VNĐ' } },
+              y1: { type: 'linear', position: 'right', grid: { drawOnChartArea: false }, title: { display: true, text: 'Số Lít' } }
+            }
+          }
+        }));
+      }
+    }
+// ... existing code ...
+                        <td class="px-3 py-2 text-left font-bold text-kitty-900 sticky left-0 bg-white border-r border-kitty-100">
+                          <div class="flex items-center justify-between gap-2">
+                            <span class="truncate" title="${esc(emp)}">${esc(emp)}</span>
+                            <button type="button" onclick="event.stopPropagation();openDeleteEmployeeModal('${key}', ${empIdx})" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 text-[10px] font-bold shrink-0 transition flex items-center gap-1" title="Xóa nhân viên khỏi bảng chấm công">
+                              <i data-lucide="trash-2" class="w-3 h-3"></i> Xóa
+                            </button>
+                          </div>
+                        </td>
+// ... existing code ...
+                      <td class="px-3 py-2.5 text-center">
+                        <button onclick="deleteOvertime('${o.id}')" class="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50" title="Xóa bản ghi tăng ca"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                      </td>
+                    </tr>
+                  `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+// ... existing code ...
+    function openDeleteEmployeeModal(key, empIdx) {
+      const empNames = Object.keys(appState.attendance[key] || {});
+      const emp = empNames[empIdx];
+      if (!emp) return;
+      const yearPrefix = key.slice(0, 4);
+      openFormModal('Xóa nhân viên khỏi bảng chấm công', `
+        <div class="space-y-4 text-xs">
+          <p class="text-slate-600 leading-relaxed">
+            Bạn muốn xóa nhân viên <strong class="text-kitty-900">${esc(emp)}</strong> ở phạm vi nào?
+          </p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <button type="button" onclick="confirmDeleteAttendanceEmployee('${key}', ${empIdx}, false)"
+              class="p-3 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-left transition">
+              <div class="font-extrabold text-amber-800">Chỉ xóa trong tháng ${key.slice(5)}/${yearPrefix}</div>
+              <div class="text-[11px] text-amber-700 mt-0.5">Giữ nguyên lịch sử chấm công các tháng khác</div>
+            </button>
+            <button type="button" onclick="confirmDeleteAttendanceEmployee('${key}', ${empIdx}, true)"
+              class="p-3 rounded-xl border border-rose-300 bg-rose-50 hover:bg-rose-100 text-left transition">
+              <div class="font-extrabold text-rose-700">Xóa toàn bộ năm ${yearPrefix}</div>
+              <div class="text-[11px] text-rose-600 mt-0.5">Xóa khỏi tất cả 12 tháng năm ${yearPrefix}</div>
+            </button>
+          </div>
+          <div class="flex justify-end pt-2 border-t border-kitty-100">
+            <button type="button" onclick="closeFormModal()" class="px-4 py-2 rounded-xl border border-kitty-200 text-slate-600 font-bold">Hủy bỏ</button>
+          </div>
+        </div>
+      `);
+    }
+
+    function confirmDeleteAttendanceEmployee(key, empIdx, allYear = false) {
+      const empNames = Object.keys(appState.attendance[key] || {});
+      const emp = empNames[empIdx];
+      if (!emp) return;
+      if (allYear) {
+        const yPrefix = key.slice(0, 5);
+        Object.keys(appState.attendance || {}).forEach(k => {
+          if (k.startsWith(yPrefix) && appState.attendance[k] && Object.prototype.hasOwnProperty.call(appState.attendance[k], emp)) {
+            delete appState.attendance[k][emp];
+          }
+        });
+        saveState(`Xóa nhân viên ${emp} khỏi toàn bộ chấm công năm ${key.slice(0, 4)}`);
+        closeFormModal();
+        renderCurrentTab();
+        showToast(`Đã xóa "${emp}" khỏi toàn bộ chấm công năm ${key.slice(0, 4)}!`, 'info');
+      } else {
+        if (appState.attendance[key] && Object.prototype.hasOwnProperty.call(appState.attendance[key], emp)) {
+          delete appState.attendance[key][emp];
+          saveState(`Xóa nhân viên ${emp} khỏi chấm công ${key}`);
+          closeFormModal();
+          renderCurrentTab();
+          showToast(`Đã xóa "${emp}" khỏi bảng chấm công tháng ${key}!`, 'info');
+        }
+      }
+    }
+// ... existing code ...
+    function deleteOvertime(id) {
+      showConfirm('Xóa giờ tăng ca', 'Bạn có chắc chắn muốn xóa bản ghi tăng ca này?', () => {
+        appState.overtime = appState.overtime.filter(o => o.id !== id);
+        saveState('Xóa 1 bản ghi tăng ca');
+        renderCurrentTab();
+        showToast('Đã xóa bản ghi tăng ca.', 'info');
+      });
+    }
+// ... existing code ...
+    // =========================================================================
+    // 12. MODULE G: NHẬP FILE TỪ THƯ MỤC & ĐỒNG BỘ GOOGLE SHEETS (CHUẨN TỪNG NGÀY)
+    // =========================================================================
+    function renderImportSync(container) {
+      const periodLabel = currentMonth === 'ALL' ? `cả năm ${currentYear}` : `Tháng ${currentMonth}/${currentYear}`;
+      container.innerHTML = `
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <!-- Import Folder / Multiple Files -->
+          <div class="kitty-card p-5 space-y-4">
+            <h3 class="font-extrabold text-kitty-900 text-base flex items-center gap-2">
+              <i data-lucide="folder-up" class="w-5 h-5 text-kitty-500"></i> Nhập File / Thư Mục Tự Động Đồng Bộ Chuẩn Từng Ngày
+            </h3>
+            <p class="text-xs text-slate-500 leading-relaxed">
+              Hỗ trợ chọn <strong>nhiều tệp</strong> hoặc <strong>cả thư mục</strong> (<code>.xlsx</code>, <code>.xls</code>, <code>.csv</code>, <code>.json</code>).
+              Hệ thống quét <strong>toàn bộ các sheet</strong>, giữ nguyên từng ngày, từng đơn hàng, từng lượt đổ dầu (chính xác 0.001L & từng đồng VNĐ), chấm công, tăng ca, vé tháng và bún đậu.
+            </p>
+
+            <div class="space-y-2.5">
+              <div>
+                <label class="block text-xs font-bold text-kitty-800 mb-1">Chế độ nhận diện dữ liệu:</label>
+                <select id="import-type" class="w-full px-3 py-2 rounded-xl border border-kitty-200 text-xs font-bold text-kitty-900 bg-kitty-50/40">
+                  <option value="auto" selected>✨ Tự động nhận diện thông minh tất cả loại file (Khuyên dùng)</option>
+                  <option value="cargo_sg">Hàng hóa (SG → TA)</option>
+                  <option value="cargo_ta">Hàng hóa (TA → SG)</option>
+                  <option value="fuel">Công nợ Dầu & Nhiên liệu (Tiền mặt & CK)</option>
+                  <option value="attendance">Chấm công & Tăng ca</option>
+                  <option value="tickets">Vé tháng</option>
+                  <option value="bundau">Bún đậu</option>
+                  <option value="truck">Báo cáo Xe tải (Chi / Phát sinh thu)</option>
+                </select>
+              </div>
+              <label class="inline-flex items-center gap-2 cursor-pointer select-none text-xs font-semibold text-slate-700">
+                <input type="checkbox" id="import-replace-period" checked class="w-4 h-4 rounded accent-sky-500" />
+                <span>Tự động thay thế dữ liệu cũ cùng ngày/tháng có trong file để tránh trùng lặp</span>
+              </label>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <label class="cursor-pointer p-4 rounded-2xl border-2 border-dashed border-kitty-300 bg-kitty-50/60 hover:bg-kitty-100/70 text-center transition">
+                <i data-lucide="file-spreadsheet" class="w-6 h-6 text-kitty-500 mx-auto mb-1.5"></i>
+                <div class="text-xs font-extrabold text-kitty-900">Chọn File Excel / CSV / JSON</div>
+                <div class="text-[10px] text-slate-500 mt-0.5">Chọn 1 hoặc nhiều file cùng lúc</div>
+                <input type="file" multiple accept=".xlsx,.xls,.csv,.json" onchange="handleImportFiles(this.files);this.value=''" class="hidden" />
+              </label>
+
+              <label class="cursor-pointer p-4 rounded-2xl border-2 border-dashed border-sky-300 bg-sky-50/60 hover:bg-sky-100/70 text-center transition">
+                <i data-lucide="folder-open" class="w-6 h-6 text-sky-600 mx-auto mb-1.5"></i>
+                <div class="text-xs font-extrabold text-sky-900">Chọn Cả Thư Mục (Folder)</div>
+                <div class="text-[10px] text-slate-500 mt-0.5">Quét và đồng bộ toàn bộ thư mục</div>
+                <input type="file" webkitdirectory directory multiple onchange="handleImportFiles(this.files);this.value=''" class="hidden" />
+              </label>
+            </div>
+
+            <div class="pt-3 border-t border-kitty-100 flex flex-wrap gap-2">
+              <button onclick="exportAllExcel()" class="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold shadow-sm transition flex items-center gap-1.5">
+                <i data-lucide="download" class="w-4 h-4"></i> Xuất Excel (.xlsx)
+              </button>
+              ${isAdmin() ? `
+                <button onclick="clearCurrentPeriodData()" class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold shadow-sm transition flex items-center gap-1.5">
+                  <i data-lucide="eraser" class="w-4 h-4"></i> Xóa dữ liệu ${periodLabel}
+                </button>
+                <button onclick="clearAllData()" class="px-3.5 py-2 rounded-xl bg-rose-500 hover:bg-rose-600 text-white text-xs font-bold shadow-sm transition flex items-center gap-1.5">
+                  <i data-lucide="trash-2" class="w-4 h-4"></i> Xóa toàn bộ dữ liệu
+                </button>
+              ` : ''}
+            </div>
+          </div>
+
+          <!-- Google Sheets 2-Way Sync -->
+          <div class="kitty-card p-5 space-y-4">
+            <h3 class="font-extrabold text-kitty-900 text-base flex items-center gap-2">
+              <i data-lucide="refresh-cw" class="w-5 h-5 text-kitty-500"></i> Đồng Bộ 2 Chiều Google Sheets
+            </h3>
+            <p class="text-xs text-slate-500">Dán URL Web App của Google Apps Script (<code>/exec</code>) để đồng bộ toàn bộ dữ liệu với Google Sheets của team.</p>
+            <div>
+              <label class="block text-xs font-bold text-kitty-800 mb-1">Google Apps Script Web App URL</label>
+              <input type="url" id="sheet-url-inp" value="${esc(appState.sheetConfig?.scriptUrl || '')}" placeholder="https://script.google.com/macros/s/.../exec"
+                class="w-full px-3 py-2 rounded-xl border border-kitty-200 text-xs outline-none focus:border-kitty-500" />
+            </div>
+            <div class="text-[11px] text-slate-500">Lần đồng bộ gần nhất: <strong>${esc(appState.sheetConfig?.lastSync || 'Chưa đồng bộ')}</strong></div>
+            <div class="flex flex-wrap gap-2">
+              <button onclick="saveSheetConfig()" class="px-3.5 py-2 rounded-xl border border-kitty-200 hover:bg-kitty-50 text-kitty-800 text-xs font-bold">Lưu cấu hình</button>
+              <button onclick="pushToGoogleSheets()" class="px-3.5 py-2 rounded-xl bg-kitty-500 hover:bg-kitty-600 text-white text-xs font-bold">Đẩy dữ liệu lên Sheet</button>
+              <button onclick="pullFromGoogleSheets()" class="px-3.5 py-2 rounded-xl bg-indigo-500 hover:bg-indigo-600 text-white text-xs font-bold">Tải dữ liệu từ Sheet</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // ---- Smart Parsing Utilities for Exact Day & Unit Synchronization ----
+    function parseExcelDateToISO(val, fallbackYear, fallbackMonth) {
+      if (val === null || val === undefined || val === '') return null;
+      if (typeof val === 'number' && val > 35000 && val < 60000) {
+        const utcDays = Math.floor(val - 25569);
+        const d = new Date(utcDays * 86400 * 1000);
+        if (!isNaN(d.getTime())) {
+          return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
+        }
+      }
+      const s = String(val).trim().replace(/\.\/|\/\./g, '/');
+      // ISO YYYY-MM-DD
+      let m = s.match(/^(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})/);
+      if (m) return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
+      // DD/MM/YYYY or M/D/YYYY
+      m = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})/);
+      if (m) {
+        let a = parseInt(m[1], 10), b = parseInt(m[2], 10), yr = parseInt(m[3], 10);
+        if (yr < 100) yr += 2000;
+        let dd = a, mm = b;
+        // Handle US format M/D/YYYY in CK fuel or BC Xe Tai when a matches fallbackMonth
+        if (b > 12 && a <= 12) { mm = a; dd = b; }
+        else if (fallbackMonth && a === fallbackMonth && b !== fallbackMonth && b <= 31 && a <= 12) {
+          // If first part matches sheet's month and second part > 12 or sheet is CK style (1/2/2026..1/30/2026)
+          if (b > 12) { mm = a; dd = b; }
+        }
+        if (mm >= 1 && mm <= 12 && dd >= 1 && dd <= 31) {
+          return `${yr}-${String(mm).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
+        }
+      }
+      return null;
+    }
+
+    function parseSheetMonthYear(sheetName, fileName) {
+      const combined = `${sheetName} ${fileName}`;
+      const m1 = combined.match(/TH[ÁA]NG\s*0?(\d{1,2})\s*[\/\-]\s*(\d{4})/i);
+      if (m1) return { month: parseInt(m1[1], 10), year: parseInt(m1[2], 10) };
+      const m2 = combined.match(/(\d{4})/);
+      return { month: currentMonth === 'ALL' ? 1 : parseInt(currentMonth, 10), year: m2 ? parseInt(m2[1], 10) : parseInt(currentYear, 10) };
+    }
+
+    function parseSmartDecimal(val) {
+      if (typeof val === 'number') return val;
+      if (!val) return 0;
+      let s = String(val).trim().replace(/\s+/g, '');
+      if (!s) return 0;
+      // e.g. "56.625" or "56,625" or "1.698.731"
+      const dots = (s.match(/\./g) || []).length;
+      const commas = (s.match(/,/g) || []).length;
+      if (dots > 1) s = s.replace(/\./g, '').replace(',', '.');
+      else if (commas > 1) s = s.replace(/,/g, '');
+      else if (commas === 1 && dots === 0) s = s.replace(',', '.');
+      const n = parseFloat(s);
+      return isNaN(n) ? 0 : n;
+    }
+
+    function parseMoneyVND(val, scaleThousandsIfSmall = true) {
+      if (val === null || val === undefined || val === '') return 0;
+      if (typeof val === 'number') {
+        if (val === 0) return 0;
+        if (scaleThousandsIfSmall && Math.abs(val) < 10000) return Math.round(val * 1000);
+        return Math.round(val);
+      }
+      let s = String(val).trim().replace(/[^\d.,-]/g, '');
+      if (!s) return 0;
+      // Handle "2.880,000" or "1.024,280" or "874,650" -> remove separators if 3 digits after sep
+      if (/^\d{1,3}([.,]\d{3})+$/.test(s)) {
+        const raw = parseInt(s.replace(/[.,]/g, ''), 10);
+        if (scaleThousandsIfSmall && raw > 0 && raw < 10000) return raw * 1000;
+        return raw;
+      }
+      const num = parseSmartDecimal(s);
+      if (scaleThousandsIfSmall && num > 0 && num < 10000) return Math.round(num * 1000);
+      return Math.round(num);
+    }
+
+    function parseFuelUnitPrice(val) {
+      if (!val) return 0;
+      if (typeof val === 'number') return val < 100 ? Math.round(val * 1000) : Math.round(val);
+      const s = String(val).trim();
+      if (/^\d{2}[.,]\d{3}$/.test(s)) return parseInt(s.replace(/[.,]/g, ''), 10);
+      if (/^\d{2}[.,]\d{1,2}$/.test(s)) return Math.round(parseFloat(s.replace(',', '.')) * 1000);
+      const n = parseInt(s.replace(/[^\d]/g, ''), 10) || 0;
+      return n > 0 && n < 1000 ? n * 1000 : n;
+    }
+
+    function parseFuelAmountSmart(rawVal, liters, unitPrice, isCK) {
+      const expected = liters > 0 && unitPrice > 0 ? Math.round(liters * unitPrice) : 0;
+      let parsed = 0;
+      if (rawVal !== null && rawVal !== undefined && String(rawVal).trim() !== '') {
+        const s = String(rawVal).trim();
+        const digitsOnly = parseInt(s.replace(/[^\d]/g, ''), 10) || 0;
+        if (expected > 0) {
+          // Compare candidates: digitsOnly vs digitsOnly * 1000
+          const c1 = digitsOnly;
+          const c2 = digitsOnly < 50000 ? digitsOnly * 1000 : digitsOnly;
+          if (Math.abs(c2 - expected) < Math.abs(c1 - expected)) parsed = c2;
+          else parsed = c1;
+          // If parsed is wildly off (e.g. "000" typo in sheet), fall back to expected
+          if (parsed === 0 || (expected > 100000 && (parsed < expected * 0.5 || parsed > expected * 2.0))) {
+            parsed = expected;
+          }
+        } else {
+          parsed = parseMoneyVND(rawVal, !isCK);
+        }
+      } else {
+        parsed = expected;
+      }
+      return parsed;
+    }
+
+    function detectSheetCategory(mode, fileName, sheetName, rows) {
+      if (mode !== 'auto') return mode;
+      const fn = (fileName || '').toUpperCase();
+      const sn = (sheetName || '').toUpperCase();
+      const sampleText = rows.slice(0, 15).map(r => (r || []).join(' ')).join(' ').toUpperCase();
+
+      if (sampleText.includes('SỐ XE') || sampleText.includes('DO 0,01') || sampleText.includes('XĂNG 95') || fn.includes('DẦU')) return 'fuel';
+      if (sampleText.includes('TĂNG CA') && sampleText.includes('NGÀY CÔNG')) return 'attendance';
+      if (fn.includes('CHÁM CÔNG') || fn.includes('CHẤM CÔNG')) return 'attendance';
+      if (sampleText.includes('BÚN + ĐẬU') || fn.includes('BÚN ĐẬU')) return 'bundau';
+      if ((sampleText.includes('NGÀY ĐÓNG PHÍ') && sampleText.includes('SỐ LƯỢT')) || fn.includes('VÉ THÁNG')) return 'tickets';
+      if (sampleText.includes('BÁO CÁO XE TẢI') || (sampleText.includes('TRỊ AN') && sampleText.includes('SÀI GÒN') && sampleText.includes('PHÁT SINH THU')) || fn.includes('BC XE TẢI')) return 'truck';
+      if (sampleText.includes('ĐIỂM LẤY') || sampleText.includes('TÊN KHÁCH') || sn.includes('VẬN_ĐƠN') || sn.includes('ORDERS')) {
+        if (fn.includes('TRỊ AN- SÀI GÒN') || fn.includes('TRỊ AN - SÀI GÒN') || fn.includes('TA-SG')) return 'cargo_ta';
+        return 'cargo_sg';
+      }
+      return 'cargo_sg';
+    }
+
+    function handleImportFiles(fileList) {
+      if (!fileList || fileList.length === 0) return;
+      const mode = document.getElementById('import-type')?.value || 'auto';
+      const replacePeriod = document.getElementById('import-replace-period')?.checked ?? true;
+
+      const validFiles = Array.from(fileList).filter(f => /\.(xlsx|xls|csv|json)$/i.test(f.name));
+      if (validFiles.length === 0) {
+        showToast('Không tìm thấy tệp Excel/CSV/JSON hợp lệ trong thư mục đã chọn!', 'warn');
+        return;
+      }
+
+      const summary = { files: validFiles.length, cargo: 0, fuel: 0, attendance: 0, overtime: 0, tickets: 0, bundau: 0, truck: 0, totalMoney: 0, totalLiters: 0, details: [] };
+      const touchedCargoDates = new Set();
+      const touchedFuelDates = new Set();
+      const touchedTicketMonths = new Set();
+      const touchedBundauDates = new Set();
+      const newCargo = [], newFuel = [], newOT = [], newTickets = [], newBundau = [];
+      const newAtt = {};
+      const newTruckExtras = {};
+
+      let processed = 0;
+
+      validFiles.forEach(file => {
+        const ext = file.name.split('.').pop().toLowerCase();
+        const reader = new FileReader();
+        reader.onload = (evt) => {
+          try {
+            if (ext === 'json') {
+              const parsed = JSON.parse(evt.target.result);
+              if (parsed && Array.isArray(parsed.users)) {
+                appState = Object.assign(getDefaultState(), parsed);
+                summary.details.push(`✅ ${file.name}: Khôi phục toàn bộ bản sao lưu JSON`);
+              }
+            } else {
+              const wb = XLSX.read(evt.target.result, { type: 'array' });
+              wb.SheetNames.forEach(sheetName => {
+                const ws = wb.Sheets[sheetName];
+                const rows = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: '' });
+                if (!rows || rows.length < 2) return;
+
+                const cat = detectSheetCategory(mode, file.name, sheetName, rows);
+                const { month: sMonth, year: sYear } = parseSheetMonthYear(sheetName, file.name);
+                let sheetAdded = 0;
+
+                // --- 1. CARGO PARSER (SG->TA, TA->SG, Vận_Đơn) ---
+                if (cat === 'cargo_sg' || cat === 'cargo_ta') {
+                  const defaultDir = cat === 'cargo_ta' ? 'TA → SG' : 'SG → TA';
+                  let activeDate = `${sYear}-${String(sMonth).padStart(2, '0')}-01`;
+                  let colIdx = null;
+                  let lastCustomer = '';
+                  let lastPickup = 'C.11';
+
+                  rows.forEach(r => {
+                    if (!r || r.every(c => String(c).trim() === '')) return;
+                    const rowStr = r.map(c => String(c).trim()).join(' ');
+                    const upperStr = rowStr.toUpperCase();
+
+                    // Detect flat Vận_Đơn header
+                    if (upperStr.includes('CHIỀU') && upperStr.includes('ĐIỂM LẤY') && upperStr.includes('TÊN KHÁCH')) {
+                      colIdx = {
+                        isFlat: true,
+                        date: r.findIndex(c => /NGÀY/i.test(String(c))),
+                        dir: r.findIndex(c => /CHIỀU/i.test(String(c))),
+                        pickup: r.findIndex(c => /ĐIỂM LẤY/i.test(String(c))),
+                        cust: r.findIndex(c => /TÊN KHÁCH/i.test(String(c))),
+                        phone: r.findIndex(c => /SĐT|SỐ ĐT/i.test(String(c))),
+                        total: r.findIndex(c => /TỔNG THU/i.test(String(c))),
+                        pay: r.findIndex(c => /THANH TOÁN/i.test(String(c))),
+                        unpaid: r.findIndex(c => /CHƯA TRẢ/i.test(String(c))),
+                        note: r.findIndex(c => /GHI CHÚ/i.test(String(c)))
+                      };
+                      return;
+                    }
+
+                    // Detect monthly sheet column header
+                    if (upperStr.includes('ĐIỂM LẤY') && upperStr.includes('TÊN KHÁCH')) {
+                      colIdx = {
+                        isFlat: false,
+                        stt: r.findIndex(c => /^STT$/i.test(String(c).trim())),
+                        pickup: r.findIndex(c => /ĐIỂM LẤY/i.test(String(c))),
+                        cust: r.findIndex(c => /TÊN KHÁCH/i.test(String(c))),
+                        phone: r.findIndex(c => /SỐ ĐT|SĐT/i.test(String(c))),
+                        total: r.findIndex(c => /TỔNG THU/i.test(String(c))),
+                        discount: r.findIndex(c => /ƯU ĐÃI/i.test(String(c))),
+                        surcharge: r.findIndex(c => /PHỤ THU/i.test(String(c))),
+                        unitPrice: r.findIndex(c => /GIÁ\/KIỆN/i.test(String(c))),
+                        desc: r.findIndex(c => /DIỄN GI[ÃẢ]I/i.test(String(c))),
+                        weight: r.findIndex(c => /TRỌNG LƯỢNG/i.test(String(c))),
+                        note: r.findIndex(c => /GHI CHÚ/i.test(String(c)))
+                      };
+                      return;
+                    }
+
+                    // Detect standalone date banner row e.g. "02/01/2026"
+                    const firstNonEmpty = r.find(c => String(c).trim() !== '');
+                    if (!colIdx?.isFlat) {
+                      const maybeDate = parseExcelDateToISO(firstNonEmpty, sYear, sMonth);
+                      const nonEmptyCount = r.filter(c => String(c).trim() !== '').length;
+                      if (maybeDate && nonEmptyCount <= 3) {
+                        activeDate = maybeDate;
+                        lastCustomer = '';
+                        return;
+                      }
+                    }
+
+                    // Skip summary rows
+                    if (/^TỔNG/i.test(String(firstNonEmpty || '').trim()) || upperStr.startsWith('TỔNG')) return;
+
+                    if (colIdx && colIdx.isFlat) {
+                      const iso = parseExcelDateToISO(r[colIdx.date], sYear, sMonth) || activeDate;
+                      const rawDir = String(r[colIdx.dir] || '').toUpperCase();
+                      const direction = (rawDir.includes('VP-SG') || rawDir.includes('TA')) ? 'TA → SG' : 'SG → TA';
+                      const customer = String(r[colIdx.cust] || '').trim();
+                      if (!customer) return;
+                      const amount = parseMoneyVND(r[colIdx.total], true);
+                      const unpaidText = colIdx.unpaid >= 0 ? String(r[colIdx.unpaid] || '').trim() : '';
+                      const payment = /CHƯA TRẢ/i.test(unpaidText) ? 'Chưa trả' : (String(r[colIdx.pay] || 'Tiền mặt').trim() || 'Tiền mặt');
+                      newCargo.push({
+                        id: uid('c'), date: iso, direction,
+                        pickup: String(r[colIdx.pickup] || '').trim(),
+                        customer, phone: String(r[colIdx.phone] || '').trim(),
+                        amount, discount: '', surcharge: 0, unitPrice: amount,
+                        desc: String(r[colIdx.note] || '').trim(), weight: '', payment, note: ''
+                      });
+                      touchedCargoDates.add(iso);
+                      summary.cargo++; summary.totalMoney += amount; sheetAdded++;
+                    } else {
+                      const pIdx = colIdx ? colIdx.pickup : 1;
+                      const cIdx = colIdx ? colIdx.cust : 2;
+                      const phIdx = colIdx ? colIdx.phone : 3;
+                      const tIdx = colIdx ? colIdx.total : 4;
+                      const dIdx = colIdx ? colIdx.discount : 5;
+                      const sIdx = colIdx ? colIdx.surcharge : 6;
+                      const uIdx = colIdx ? colIdx.unitPrice : 7;
+                      const descIdx = colIdx ? colIdx.desc : 8;
+                      const wIdx = colIdx ? colIdx.weight : 9;
+                      const nIdx = colIdx ? colIdx.note : 10;
+
+                      const rawPickup = String(r[pIdx] || '').trim();
+                      const rawCust = String(r[cIdx] || '').trim();
+                      const rawTotal = r[tIdx];
+                      const rawUnit = r[uIdx];
+                      const rawDesc = String(r[descIdx] || '').trim();
+                      const rawWeight = String(r[wIdx] || '').trim();
+                      const rawNote = String(r[nIdx] || '').trim();
+                      const rawDiscount = String(r[dIdx] || '').trim();
+
+                      if (rawPickup) lastPickup = rawPickup;
+                      let customer = rawCust || lastCustomer;
+                      if (rawCust) lastCustomer = rawCust;
+
+                      let payment = 'Tiền mặt';
+                      let amount = 0;
+                      const totalStr = String(rawTotal || '').trim().toUpperCase();
+                      if (totalStr.includes('VP') || totalStr.includes('CP')) {
+                        payment = 'Về VP - CP';
+                        amount = parseMoneyVND(rawNote, true) || parseMoneyVND(rawUnit, true);
+                      } else if (totalStr.includes('CK')) {
+                        payment = 'Chuyển khoản';
+                        amount = parseMoneyVND(rawUnit, true);
+                      } else if (totalStr !== '') {
+                        amount = parseMoneyVND(rawTotal, true);
+                      } else if (!rawCust && rawDesc) {
+                        // Continuation line of same customer (already counted in main row's Tổng Thu)
+                        if (newCargo.length > 0 && newCargo[newCargo.length - 1].date === activeDate) {
+                          const prev = newCargo[newCargo.length - 1];
+                          prev.desc = [prev.desc, rawDesc].filter(Boolean).join(' + ');
+                          if (rawWeight) prev.weight = [prev.weight, rawWeight].filter(Boolean).join(' | ');
+                        }
+                        return;
+                      }
+
+                      if (!customer && amount === 0) return;
+                      if (amount === 0 && !rawDesc) return;
+
+                      newCargo.push({
+                        id: uid('c'), date: activeDate, direction: defaultDir,
+                        pickup: rawPickup || lastPickup,
+                        customer: customer || 'Khách lẻ',
+                        phone: String(r[phIdx] || '').replace(/^0,/, '0').trim(),
+                        amount,
+                        discount: rawDiscount,
+                        surcharge: parseMoneyVND(r[sIdx], true),
+                        unitPrice: parseMoneyVND(rawUnit, true) || amount,
+                        desc: rawDesc || 'Kiện hàng',
+                        weight: rawWeight,
+                        payment,
+                        note: rawNote
+                      });
+                      touchedCargoDates.add(activeDate);
+                      summary.cargo++; summary.totalMoney += amount; sheetAdded++;
+                    }
+                  });
+                }
+
+                // --- 2. FUEL PARSER (CÔNG NỢ DẦU - TIỀN MẶT & CK) ---
+                else if (cat === 'fuel') {
+                  let isCK = false;
+                  let headerCols = null;
+
+                  rows.forEach(r => {
+                    if (!r || r.every(c => String(c).trim() === '')) return;
+                    const joined = r.map(c => String(c).trim()).join(' ').toUpperCase();
+                    if (joined.includes('THANH TOÁN CK') || joined.includes('CHUYỂN KHOẢN')) { isCK = true; return; }
+                    if (joined.includes('TIỀN MẶT')) { isCK = false; return; }
+                    if (joined.includes('SỐ XE') && (joined.includes('ĐƠN GIÁ') || joined.includes('THÀNH TIỀN'))) {
+                      headerCols = {
+                        date: r.findIndex(c => /NGÀY/i.test(String(c))),
+                        plate: r.findIndex(c => /SỐ XE/i.test(String(c))),
+                        do001: r.findIndex(c => /0[,.]01/i.test(String(c))),
+                        do005: r.findIndex(c => /0[,.]05/i.test(String(c))),
+                        xang95: r.findIndex(c => /XĂNG|95/i.test(String(c))),
+                        price: r.findIndex(c => /ĐƠN GIÁ/i.test(String(c))),
+                        total: r.findIndex(c => /THÀNH TIỀN/i.test(String(c))),
+                        note: r.findIndex(c => /GHI CHÚ/i.test(String(c)))
+                      };
+                      return;
+                    }
+                    if (/CỘNG|TỔNG SỐ LÍT|TỔNG TIỀN|SỔ THEO DÕI|TÊN KHÁCH HÀNG/i.test(joined)) return;
+                    if (!headerCols) return;
+
+                    const plate = String(r[headerCols.plate] || '').trim().toUpperCase();
+                    if (!plate || !/\d/.test(plate)) return;
+
+                    let iso = parseExcelDateToISO(r[headerCols.date], sYear, sMonth);
+                    // In CK section, Excel dates are often M/D/YYYY (e.g. 1/2/2026 = Jan 2)
+                    if (isCK && typeof r[headerCols.date] === 'string') {
+                      const mUS = r[headerCols.date].trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+                      if (mUS && parseInt(mUS[1], 10) === sMonth) {
+                        iso = `${mUS[3]}-${mUS[1].padStart(2, '0')}-${mUS[2].padStart(2, '0')}`;
+                      }
+                    }
+                    if (!iso) iso = `${sYear}-${String(sMonth).padStart(2, '0')}-01`;
+                    // Fix occasional year typo like 26/01/2025 inside THÁNG 1/2026 sheet
+                    if (sYear && iso.slice(0, 4) !== String(sYear) && Math.abs(parseInt(iso.slice(0, 4), 10) - sYear) === 1) {
+                      iso = `${sYear}${iso.slice(4)}`;
+                    }
+
+                    const l001 = headerCols.do001 >= 0 ? parseSmartDecimal(r[headerCols.do001]) : 0;
+                    const l005 = headerCols.do005 >= 0 ? parseSmartDecimal(r[headerCols.do005]) : 0;
+                    const l95 = headerCols.xang95 >= 0 ? parseSmartDecimal(r[headerCols.xang95]) : 0;
+
+                    let liters = 0, fuelType = 'DO 0,01%S';
+                    if (l001 > 0) { liters = l001; fuelType = 'DO 0,01%S'; }
+                    else if (l005 > 0) { liters = l005; fuelType = 'Dầu DO 0,05S-II'; }
+                    else if (l95 > 0) { liters = l95; fuelType = 'Xăng 95'; }
+                    if (liters <= 0) return;
+
+                    const unitPrice = parseFuelUnitPrice(r[headerCols.price]);
+                    const amount = parseFuelAmountSmart(r[headerCols.total], liters, unitPrice, isCK);
+                    const note = headerCols.note >= 0 ? String(r[headerCols.note] || '').trim() : '';
+
+                    newFuel.push({
+                      id: uid('f'), date: iso, plate, fuelType,
+                      liters: Math.round(liters * 1000) / 1000,
+                      unitPrice: unitPrice || (liters > 0 ? Math.round(amount / liters) : 0),
+                      amount,
+                      method: isCK ? 'CK' : 'Tiền mặt',
+                      note: note || (isCK ? 'Công nợ CK' : '')
+                    });
+                    touchedFuelDates.add(iso);
+                    summary.fuel++; summary.totalLiters += liters; summary.totalMoney += amount; sheetAdded++;
+                  });
+                }
+
+                // --- 3. ATTENDANCE & OVERTIME PARSER (CHẤM CÔNG 2026) ---
+                else if (cat === 'attendance') {
+                  let blockMonth = sMonth, blockYear = sYear;
+                  let section = ''; // 'OT' or 'WORK'
+                  let dayCols = []; // [{col, day}]
+
+                  rows.forEach(r => {
+                    if (!r || r.every(c => String(c).trim() === '')) return;
+                    const joined = r.map(c => String(c).trim()).join(' ').toUpperCase();
+                    const mBlock = joined.match(/TH[ÁA]NG\s*0?(\d{1,2})\s*[\/\-]\s*(\d{4})/);
+                    if (mBlock) {
+                      blockMonth = parseInt(mBlock[1], 10);
+                      blockYear = parseInt(mBlock[2], 10);
+                      section = '';
+                      return;
+                    }
+                    if (joined.includes('NGÀY') && r.some(c => String(c).trim() === '1') && r.some(c => String(c).trim() === '15')) {
+                      dayCols = [];
+                      r.forEach((cell, idx) => {
+                        const dNum = parseInt(String(cell).trim(), 10);
+                        if (dNum >= 1 && dNum <= 31) dayCols.push({ col: idx, day: dNum });
+                      });
+                      return;
+                    }
+                    if (joined.includes('TĂNG CA')) { section = 'OT'; return; }
+                    if (joined.includes('NGÀY CÔNG')) { section = 'WORK'; return; }
+
+                    const name = String(r[1] || '').trim();
+                    if (!name || /HỌ & TÊN|STT|TỔNG/i.test(name) || dayCols.length === 0) return;
+
+                    const ymKey = `${blockYear}-${String(blockMonth).padStart(2, '0')}`;
+                    if (section === 'WORK') {
+                      if (!newAtt[ymKey]) newAtt[ymKey] = {};
+                      const arr = Array(31).fill('0');
+                      dayCols.forEach(({ col, day }) => {
+                        const v = String(r[col] || '').trim().toUpperCase().replace(',', '.');
+                        if (v === '1') arr[day - 1] = '1';
+                        else if (v === '0.5') arr[day - 1] = '0.5';
+                        else if (v.includes('NGHỈ') || v === 'N') arr[day - 1] = 'N';
+                        else arr[day - 1] = '0';
+                      });
+                      newAtt[ymKey][name] = arr;
+                      summary.attendance++; sheetAdded++;
+                    } else if (section === 'OT') {
+                      dayCols.forEach(({ col, day }) => {
+                        const h = parseSmartDecimal(r[col]);
+                        if (h > 0 && h <= 24) {
+                          const iso = `${blockYear}-${String(blockMonth).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+                          newOT.push({ id: uid('ot'), date: iso, employee: name, hours: h, rate: 50000, amount: Math.round(h * 50000), note: `Import ${file.name}` });
+                          summary.overtime++; sheetAdded++;
+                        }
+                      });
+                    }
+                  });
+                }
+
+                // --- 4. TICKETS PARSER (VÉ THÁNG 2026) ---
+                else if (cat === 'tickets') {
+                  let blockMonth = sMonth, blockYear = sYear;
+                  rows.forEach(r => {
+                    if (!r || r.every(c => String(c).trim() === '')) return;
+                    const joined = r.map(c => String(c).trim()).join(' ').toUpperCase();
+                    const mBlock = joined.match(/TH[ÁA]NG\s*0?(\d{1,2})\s*[\/\-]\s*(\d{4})/);
+                    if (mBlock) { blockMonth = parseInt(mBlock[1], 10); blockYear = parseInt(mBlock[2], 10); return; }
+                    if (joined.includes('HỌ VÀ TÊN') || joined.includes('NGÀY ĐÓNG PHÍ')) return;
+
+                    const stt = parseInt(String(r[0] || '').trim(), 10);
+                    const fullName = String(r[1] || '').trim();
+                    if (!stt || !fullName) return;
+                    const trips = parseInt(String(r[3] || 0), 10) || 0;
+                    const amount = parseMoneyVND(r[4], true);
+                    if (amount === 0 && trips === 0) return;
+
+                    const depMatch = fullName.match(/\(([^)]+)\)/);
+                    const cleanName = fullName.replace(/\([^)]+\)/g, '').trim();
+                    const statusRaw = String(r[5] || '').trim();
+                    const phone = String(r[6] || '').trim();
+                    const ym = `${blockYear}-${String(blockMonth).padStart(2, '0')}`;
+                    const iso = `${ym}-01`;
+
+                    newTickets.push({
+                      id: uid('t'), date: iso, customer: cleanName,
+                      deposit: depMatch ? depMatch[1].trim() : '',
+                      trips, amount,
+                      status: /ĐÃ THANH TOÁN/i.test(statusRaw) ? 'Đã thanh toán' : (statusRaw || 'Chưa thanh toán'),
+                      phone: phone && !phone.startsWith('0') ? '0' + phone : phone,
+                      note: String(r[2] || '').trim()
+                    });
+                    touchedTicketMonths.add(ym);
+                    summary.tickets++; summary.totalMoney += amount; sheetAdded++;
+                  });
+                }
+
+                // --- 5. BUN DAU PARSER (BÚN ĐẬU 2026 - CHUẨN TỪNG NGÀY) ---
+                else if (cat === 'bundau') {
+                  let dateCols = []; // [{col, iso}]
+                  let dailyAcc = {}; // iso -> {bunDau, hopDau, mamTom, khac}
+
+                  const flushAcc = () => {
+                    Object.entries(dailyAcc).forEach(([iso, v]) => {
+                      const totalQty = v.bunDau + v.hopDau + v.mamTom + v.khac;
+                      if (totalQty > 0) {
+                        const amount = totalQty * 50000;
+                        newBundau.push({
+                          id: uid('bd'), date: iso, bunDau: v.bunDau, hopDau: v.hopDau, mamTom: v.mamTom, khac: v.khac,
+                          unitPrice: 50000, totalQty, amount, note: `Import ${file.name}`
+                        });
+                        touchedBundauDates.add(iso);
+                        summary.bundau++; summary.totalMoney += amount; sheetAdded++;
+                      }
+                    });
+                    dailyAcc = {};
+                  };
+
+                  rows.forEach(r => {
+                    if (!r || r.every(c => String(c).trim() === '')) return;
+                    const label = String(r[1] || '').trim().toUpperCase();
+                    // Row containing dates 01/01/2026..31/01/2026
+                    const foundDates = [];
+                    r.forEach((cell, idx) => {
+                      const iso = parseExcelDateToISO(cell, sYear, sMonth);
+                      if (iso) foundDates.push({ col: idx, iso });
+                    });
+                    if (foundDates.length >= 10) {
+                      flushAcc();
+                      dateCols = foundDates;
+                      return;
+                    }
+                    if (dateCols.length === 0) return;
+
+                    let field = null;
+                    if (label.includes('BÚN')) field = 'bunDau';
+                    else if (label.includes('HỘP')) field = 'hopDau';
+                    else if (label.includes('MẮM')) field = 'mamTom';
+                    else if (label.includes('KHÁC')) field = 'khac';
+                    if (!field) return;
+
+                    dateCols.forEach(({ col, iso }) => {
+                      const q = parseSmartDecimal(r[col]);
+                      if (q > 0) {
+                        if (!dailyAcc[iso]) dailyAcc[iso] = { bunDau: 0, hopDau: 0, mamTom: 0, khac: 0 };
+                        dailyAcc[iso][field] += q;
+                      }
+                    });
+                  });
+                  flushAcc();
+                }
+
+                // --- 6. TRUCK REPORT PARSER (BC XE TẢI) ---
+                else if (cat === 'truck') {
+                  let dateCols = [];
+                  rows.forEach(r => {
+                    if (!r || r.every(c => String(c).trim() === '')) return;
+                    const rowLabel = String(r[1] || r[0] || '').trim().toUpperCase();
+                    if (rowLabel === 'NGÀY') {
+                      dateCols = [];
+                      r.forEach((cell, idx) => {
+                        const iso = parseExcelDateToISO(cell, sYear, sMonth);
+                        if (iso) dateCols.push({ col: idx, iso });
+                      });
+                      return;
+                    }
+                    if (dateCols.length === 0) return;
+                    if (rowLabel === 'CHI' || rowLabel.includes('PHÁT SINH THU')) {
+                      dateCols.forEach(({ col, iso }) => {
+                        const val = parseMoneyVND(r[col], true);
+                        if (val > 0) {
+                          if (!newTruckExtras[iso]) newTruckExtras[iso] = { extraIn: 0, expense: 0, note: '' };
+                          if (rowLabel === 'CHI') newTruckExtras[iso].expense = val;
+                          else newTruckExtras[iso].extraIn = val;
+                          summary.truck++; sheetAdded++;
+                        }
+                      });
+                    }
+                  });
+                }
+
+                if (sheetAdded > 0) {
+                  summary.details.push(`📄 ${file.name} [${sheetName}]: +${sheetAdded} bản ghi (${cat})`);
+                }
+              });
+            }
+          } catch (err) {
+            summary.details.push(`⚠️ ${file.name}: Lỗi đọc (${err.message})`);
+          }
+
+          processed++;
+          if (processed === validFiles.length) {
+            // Merge into appState with optional deduplication by date/month
+            if (newCargo.length > 0) {
+              if (replacePeriod) appState.cargo = appState.cargo.filter(c => !touchedCargoDates.has(c.date));
+              appState.cargo = [...newCargo, ...appState.cargo];
+            }
+            if (newFuel.length > 0) {
+              if (replacePeriod) appState.fuel = appState.fuel.filter(f => !touchedFuelDates.has(f.date));
+              appState.fuel = [...newFuel, ...appState.fuel];
+            }
+            if (Object.keys(newAtt).length > 0) {
+              Object.entries(newAtt).forEach(([ym, map]) => {
+                appState.attendance[ym] = replacePeriod ? map : Object.assign(appState.attendance[ym] || {}, map);
+              });
+            }
+            if (newOT.length > 0) {
+              const otDates = new Set(newOT.map(o => o.date));
+              if (replacePeriod) appState.overtime = appState.overtime.filter(o => !otDates.has(o.date));
+              appState.overtime = [...newOT, ...appState.overtime];
+            }
+            if (newTickets.length > 0) {
+              if (replacePeriod) appState.tickets = appState.tickets.filter(t => !touchedTicketMonths.has(t.date.slice(0, 7)));
+              appState.tickets = [...newTickets, ...appState.tickets];
+            }
+            if (newBundau.length > 0) {
+              if (replacePeriod) appState.bundau = appState.bundau.filter(b => !touchedBundauDates.has(b.date));
+              appState.bundau = [...newBundau, ...appState.bundau];
+            }
+            if (Object.keys(newTruckExtras).length > 0) {
+              appState.truckExtras = Object.assign(appState.truckExtras || {}, newTruckExtras);
+            }
+
+            const totalRecords = summary.cargo + summary.fuel + summary.attendance + summary.overtime + summary.tickets + summary.bundau + summary.truck;
+            saveState(`Đồng bộ ${totalRecords} bản ghi từ ${summary.files} tệp`);
+            renderCurrentTab();
+
+            openFormModal('Kết quả Đồng Bộ File Chính Xác Từng Ngày', `
+              <div class="space-y-3 text-xs">
+                <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                  <div class="p-2.5 rounded-xl bg-sky-50 border border-sky-200"><div class="text-[10px] text-slate-500">Hàng hóa</div><div class="font-extrabold text-sky-700 text-sm">${summary.cargo} đơn</div></div>
+                  <div class="p-2.5 rounded-xl bg-rose-50 border border-rose-200"><div class="text-[10px] text-slate-500">Nhiên liệu / Dầu</div><div class="font-extrabold text-rose-600 text-sm">${summary.fuel} lượt (${fmtNum(summary.totalLiters, 3)} L)</div></div>
+                  <div class="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200"><div class="text-[10px] text-slate-500">Vé / BĐ / Công / OT</div><div class="font-extrabold text-emerald-700 text-sm">${summary.tickets} vé • ${summary.bundau} bđ • ${summary.attendance} công • ${summary.overtime} OT</div></div>
+                </div>
+                <div class="p-3 rounded-xl bg-kitty-50 border border-kitty-200 font-bold text-kitty-900">
+                  Tổng giá trị đồng bộ: <span class="text-kitty-600">${fmtMoney(summary.totalMoney)}</span>
+                </div>
+                <div class="max-h-48 overflow-y-auto space-y-1 bg-slate-50 p-2.5 rounded-xl border border-slate-200 font-mono text-[11px]">
+                  ${summary.details.length ? summary.details.map(d => `<div>${esc(d)}</div>`).join('') : '<div class="text-slate-400">Không có dòng dữ liệu mới nào được trích xuất.</div>'}
+                </div>
+                <div class="flex justify-end gap-2 pt-2 border-t border-kitty-100">
+                  <button onclick="closeFormModal();switchTab('dashboard')" class="px-4 py-2 rounded-xl bg-kitty-500 text-white font-bold">Xem Báo Cáo Ngay</button>
+                </div>
+              </div>
+            `);
+          }
+        };
+        if (ext === 'json') reader.readAsText(file);
+        else reader.readAsArrayBuffer(file);
+      });
+    }
+
+    function clearCurrentPeriodData() {
+      if (!isAdmin()) {
+        showToast('Chỉ Quản trị viên (10/10) mới có quyền xóa dữ liệu!', 'error');
+        return;
+      }
+      const label = currentMonth === 'ALL' ? `cả năm ${currentYear}` : `Tháng ${currentMonth}/${currentYear}`;
+      showConfirm(
+        `Xóa dữ liệu ${label}`,
+        `Thao tác này sẽ xóa toàn bộ Hàng hóa, Dầu, Vé tháng, Bún đậu, Tăng ca và Chấm công của ${label}. Tiếp tục?`,
+        () => {
+          appState.cargo = appState.cargo.filter(c => !matchesPeriod(c.date));
+          appState.fuel = appState.fuel.filter(f => !matchesPeriod(f.date));
+          appState.overtime = appState.overtime.filter(o => !matchesPeriod(o.date));
+          appState.tickets = appState.tickets.filter(t => !matchesPeriod(t.date));
+          appState.bundau = appState.bundau.filter(b => !matchesPeriod(b.date));
+          Object.keys(appState.truckExtras || {}).forEach(k => { if (matchesPeriod(k)) delete appState.truckExtras[k]; });
+          Object.keys(appState.attendance || {}).forEach(ym => {
+            if (currentMonth === 'ALL' ? ym.startsWith(currentYear + '-') : ym === `${currentYear}-${currentMonth}`) {
+              delete appState.attendance[ym];
+            }
+          });
+          saveState(`Xóa dữ liệu kỳ ${label}`);
+          renderCurrentTab();
+          showToast(`Đã xóa sạch dữ liệu ${label}!`, 'warn');
+        }
+      );
+    }
+// ... existing code ...
